@@ -54,11 +54,9 @@ final class FormattingClaudeTests: XCTestCase {
 
     func testTitleSegmentsForLoadedState() {
         let segments = Formatting.claudeTitleSegments(for: .loaded(claudeSnapshot([bucket(.session, 25), bucket(.weeklyAll, 55), bucket(.weeklyScoped(model: "Fable"), 90)])))
-        XCTAssertEqual(segments, [
-            TitleSegment(text: "5h 25%", severity: .normal),
-            TitleSegment(text: "W 55%", severity: .warning),
-            TitleSegment(text: "F 90%", severity: .critical),
-        ])
+        XCTAssertEqual(segments.map(\.label), ["5h", "W", "F"])
+        XCTAssertEqual(segments.map(\.value), ["25%", "55%", "90%"])
+        XCTAssertEqual(segments.map(\.severity), [.normal, .warning, .critical])
         XCTAssertEqual(Formatting.joinedTitle(segments), "5h 25% · W 55% · F 90%")
     }
 

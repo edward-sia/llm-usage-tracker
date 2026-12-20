@@ -7,10 +7,23 @@ public enum Severity: Equatable, Sendable {
 
 /// One piece of the menu bar title, e.g. "5h 25%".
 public struct TitleSegment: Equatable, Sendable {
-    public let text: String
+    public let label: String?
+    public let percent: Int?
+    public let value: String
+    public var text: String { label.map { "\($0) \(value)" } ?? value }
     public let severity: Severity
+
+    public init(label: String, percent: Int) {
+        self.label = label
+        self.percent = percent
+        value = "\(percent)%"
+        severity = Formatting.severity(forPercent: percent)
+    }
+
     public init(text: String, severity: Severity) {
-        self.text = text
+        label = nil
+        percent = nil
+        value = text
         self.severity = severity
     }
 }

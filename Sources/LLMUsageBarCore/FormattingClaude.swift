@@ -85,7 +85,7 @@ extension Formatting {
     private static func claudeSegments(for snapshot: ClaudeUsageSnapshot) -> [TitleSegment] {
         let labels = claudeShortLabels(for: snapshot.buckets)
         return zip(labels, snapshot.buckets).map { label, bucket in
-            TitleSegment(text: "\(label) \(bucket.percent)%", severity: severity(forPercent: bucket.percent))
+            TitleSegment(label: label, percent: bucket.percent)
         }
     }
 
