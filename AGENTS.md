@@ -104,7 +104,8 @@ make install
 
 This builds a release binary, wraps it in `LLMUsageBar.app`, ad-hoc signs
 it, copies it to `/Applications`, kills any running copy, and launches the new
-one.
+one. The bundle version follows the nearest Git tag in a clone. GitHub source
+archives use the fallback version in `scripts/bundle-app.sh`.
 
 ## Step 4: Verify it is running
 
