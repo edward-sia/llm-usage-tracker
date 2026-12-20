@@ -1,7 +1,7 @@
 import Foundation
 import ServiceManagement
 
-/// User settings. Interval and provider toggles live in UserDefaults; launch-at-login is
+/// User settings. Layout, interval and provider toggles live in UserDefaults. Launch-at-login is
 /// asked of the system each time. `@unchecked Sendable` is sound because the class itself is
 /// stateless: every property reads through UserDefaults or SMAppService, both thread-safe.
 final class Preferences: @unchecked Sendable {
@@ -41,6 +41,49 @@ final class Preferences: @unchecked Sendable {
             return stored >= Self.minInterval ? stored : Self.defaultInterval
         }
         set { defaults.set(newValue, forKey: Self.intervalKey) }
+    }
+
+    // MARK: Compactness
+
+    /// Raw values are the saved keys from the discrete layout picker.
+    enum Landmark: String, CaseIterable {
+        case normal = "expanded"
+        case compact
+        case extraCompact
+
+        var position: Double {
+            switch self {
+            case .normal: return 0
+            case .compact: return 0.5
+            case .extraCompact: return 1
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .normal: return "Normal"
+            case .compact: return "Compact"
+            case .extraCompact: return "Extra Compact"
+            }
+        }
+    }
+
+    private static let legacyLayoutKey = "menuBarLayout"
+    private static let compactnessKey = "menuBarCompactness"
+
+    static func boundedCompactness(_ value: Double) -> Double {
+        value.isFinite ? min(1, max(0, value)) : 0
+    }
+
+    var compactness: Double {
+        get {
+            if let value = defaults.object(forKey: Self.compactnessKey) as? Double {
+                return Self.boundedCompactness(value)
+            }
+            let legacy = defaults.string(forKey: Self.legacyLayoutKey).flatMap(Landmark.init(rawValue:))
+            return (legacy ?? .normal).position
+        }
+        set { defaults.set(Self.boundedCompactness(newValue), forKey: Self.compactnessKey) }
     }
 
     // MARK: Provider toggles

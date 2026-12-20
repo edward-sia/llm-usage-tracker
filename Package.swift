@@ -13,7 +13,7 @@ let package = Package(
         .executableTarget(name: "LLMUsageBar", dependencies: ["LLMUsageBarCore"]),
         .testTarget(
             name: "LLMUsageBarTests",
-            dependencies: ["LLMUsageBarCore"],
+            dependencies: ["LLMUsageBarCore", "LLMUsageBar"],
             resources: [.copy("Fixtures")]
         ),
     ]

@@ -14,6 +14,8 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
     private var creditsState: FetchState<OpenRouterCreditsSnapshot> = .idle
     private var chatGPTState: FetchState<ChatGPTUsageSnapshot> = .idle
     private var isMenuOpen = false
+    private weak var compactnessSlider: CompactnessSlider?
+    private var menuUpdatePending = false
 
     init(poller: UsagePoller<ClaudeUsageSnapshot, String>,
          creditsPoller: UsagePoller<OpenRouterCreditsSnapshot, String>,
@@ -47,35 +49,29 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
 
     // MARK: Rendering
 
-    /// One title group: a provider's logo followed by its segments.
-    struct TitleGroup {
-        let icon: NSImage
-        let segments: [TitleSegment]
-    }
-
-    private func titleGroups() -> [TitleGroup] {
-        var groups: [TitleGroup] = []
+    private func titleGroups() -> [StatusTitle.Group] {
+        var groups: [StatusTitle.Group] = []
         if preferences.showClaudeUsage {
             // Claude drops out of the title when it has nothing to say, the same as the other
             // two. It used to sit there reading "not signed in" even when ChatGPT and OpenRouter
             // were working, which made one provider's missing login look like the app's.
             let segments = Formatting.claudeTitleSegments(for: state)
             if !segments.isEmpty {
-                groups.append(TitleGroup(icon: ProviderIcons.claude(), segments: segments))
+                groups.append(StatusTitle.Group(name: "Claude", icon: ProviderIcons.claude(), segments: segments))
             }
         }
         if preferences.showChatGPTUsage {
             // The logo identifies the provider, so the window labels ("5h", "W") are the only text.
             let segments = Formatting.chatGPTTitleSegments(for: chatGPTState)
             if !segments.isEmpty {
-                groups.append(TitleGroup(icon: ProviderIcons.openAI(), segments: segments))
+                groups.append(StatusTitle.Group(name: "ChatGPT", icon: ProviderIcons.openAI(), segments: segments))
             }
         }
         if preferences.showOpenRouterCredits {
             // The logo stands in for the old "OR" text label.
             let segments = Formatting.openRouterTitleSegments(for: creditsState, includeShortLabel: false)
             if !segments.isEmpty {
-                groups.append(TitleGroup(icon: ProviderIcons.openRouter(), segments: segments))
+                groups.append(StatusTitle.Group(name: "OpenRouter", icon: ProviderIcons.openRouter(), segments: segments))
             }
         }
         return groups
@@ -91,7 +87,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
         return Formatting.emptyTitle(loadingByVisibleProvider: loading)
     }
 
-    /// Called when a poller's state changes, and not otherwise. In particular there is no
+    /// Called when a poller's state or a display preference changes. There is no
     /// appearance observer here: the icons follow light/dark on their own (see
     /// `ProviderIcons.tinted`). Watching the button's `effectiveAppearance` to re-render looks
     /// harmless but spins the CPU at 100%, because AppKit flips that same appearance while
@@ -99,16 +95,25 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
     /// title dirties the button, AppKit redraws the snapshot, and the observer fires again.
     private func render(_ state: FetchState<ClaudeUsageSnapshot>) {
         self.state = state
+        renderTitle()
+        if isMenuOpen { rebuildMenu() }
+    }
+
+    /// Slider actions redraw the status item alone. Rebuilding the menu here would
+    /// remove the very control tracking the pointer.
+    private func renderTitle() {
         guard let button = statusItem.button else { return }
-        button.attributedTitle = Self.attributedTitle(groups: titleGroups(), whenEmpty: emptyTitle())
+        let groups = titleGroups()
+        let fallback = emptyTitle()
+        button.attributedTitle = StatusTitle.render(
+            groups: groups, compactness: preferences.compactness, whenEmpty: fallback
+        )
+        button.setAccessibilityLabel(StatusTitle.accessibilityLabel(groups: groups, whenEmpty: fallback))
         // Re-added on every render so the tracking rect follows the title's width. The tooltip
         // text itself is computed lazily in `view(_:stringForToolTip:point:userData:)` at hover
         // time, so the "Updated N s ago" text is never stale between polls.
         button.removeAllToolTips()
         button.addToolTip(button.bounds, owner: self, userData: nil)
-        // If the menu is open, the fetch triggered by menuWillOpen just returned — rebuild the
-        // open menu so its rows and "Updated N ago" line show the fresh numbers immediately.
-        if isMenuOpen { rebuildMenu() }
     }
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
@@ -122,66 +127,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
             openRouter: preferences.showOpenRouterCredits ? creditsState : .idle,
             now: Date()
         )
-    }
-
-    /// Gap between provider groups. Wider than the in-group separator: each group already
-    /// starts with its logo, so a dot between groups would read as part of the numbers.
-    static let groupGap = "  "
-
-    static func attributedTitle(groups: [TitleGroup], whenEmpty: Formatting.EmptyTitle = .loading) -> NSAttributedString {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        let result = NSMutableAttributedString()
-        for group in groups {
-            if result.length > 0 {
-                result.append(NSAttributedString(string: groupGap, attributes: [.font: font]))
-            }
-            result.append(attachmentString(for: group.icon, font: font))
-            result.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
-            for (index, segment) in group.segments.enumerated() {
-                if index > 0 {
-                    result.append(NSAttributedString(string: Formatting.separator,
-                                                     attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
-                }
-                result.append(NSAttributedString(string: segment.text,
-                                                 attributes: [.font: font, .foregroundColor: color(for: segment.severity)]))
-            }
-        }
-        if result.length == 0 {
-            switch whenEmpty {
-            case .allHidden:
-                // Keep a small clickable glyph so the menu stays reachable.
-                if let gauge = ProviderIcons.hiddenPlaceholder() {
-                    result.append(attachmentString(for: gauge, font: font))
-                } else {
-                    result.append(NSAttributedString(string: "–", attributes: [.font: font, .foregroundColor: NSColor.labelColor]))
-                }
-            case .loading:
-                result.append(NSAttributedString(string: "…", attributes: [.font: font, .foregroundColor: NSColor.labelColor]))
-            case .nothingSignedIn:
-                // Said once for the app rather than once per provider: with nothing signed in
-                // anywhere, naming a single provider would just be the first one in the list.
-                result.append(NSAttributedString(string: "\(Formatting.warningGlyph) not signed in",
-                                                 attributes: [.font: font, .foregroundColor: color(for: .warning)]))
-            }
-        }
-        return result
-    }
-
-    /// The icon as an inline attachment, vertically centered on the text's cap height.
-    private static func attachmentString(for icon: NSImage, font: NSFont) -> NSAttributedString {
-        let attachment = NSTextAttachment()
-        attachment.image = icon
-        let side = ProviderIcons.pointSize
-        attachment.bounds = CGRect(x: 0, y: (font.capHeight - side) / 2, width: side, height: side)
-        return NSAttributedString(attachment: attachment)
-    }
-
-    static func color(for severity: Severity) -> NSColor {
-        switch severity {
-        case .normal: return .labelColor
-        case .warning: return .systemOrange
-        case .critical: return .systemRed
-        }
     }
 
     // MARK: Menu
@@ -205,6 +150,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
 
     func menuDidClose(_ menu: NSMenu) {
         isMenuOpen = false
+        menuUpdatePending = false
     }
 
     /// True when some visible provider already has numbers on screen.
@@ -235,6 +181,12 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
     }
 
     private func rebuildMenu() {
+        // A poll can complete inside the slider's nested event loop.
+        guard compactnessSlider?.isDragging != true else {
+            menuUpdatePending = true
+            return
+        }
+        menuUpdatePending = false
         menu.removeAllItems()
         let now = Date()
         let mono = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -295,6 +247,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
             menu.addItem(.separator())
         }
 
+        addMenuActions(showClaude: showClaude, showChatGPT: showChatGPT, showOpenRouter: showOpenRouter)
+    }
+
+    private func addMenuActions(showClaude: Bool, showChatGPT: Bool, showOpenRouter: Bool) {
         if showClaude || showChatGPT || showOpenRouter {
             addAction("Refresh", #selector(refreshNow), key: "r")
         }
@@ -320,6 +276,32 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
         let login = addAction("Launch at login", #selector(toggleLaunchAtLogin))
         login.state = preferences.launchAtLogin ? .on : .off
 
+        addCompactnessControl()
+        addRefreshIntervalMenu()
+        menu.addItem(.separator())
+
+        let quit = NSMenuItem(title: "Quit LLM Usage Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        menu.addItem(quit)
+    }
+
+    private func addCompactnessControl() {
+        let layoutItem = NSMenuItem(title: "Compactness", action: nil, keyEquivalent: "")
+        let control = CompactnessControl(position: preferences.compactness) { [weak self] position in
+            guard let self else { return }
+            self.preferences.compactness = position
+            self.renderTitle()
+        }
+        compactnessSlider = control.slider
+        control.slider.onDragEnd = { [weak self] in
+            guard let self, self.isMenuOpen, self.menuUpdatePending else { return }
+            self.rebuildMenu()
+        }
+        layoutItem.view = control
+        menu.addItem(layoutItem)
+    }
+
+    private func addRefreshIntervalMenu() {
         let intervalItem = NSMenuItem(title: "Refresh interval", action: nil, keyEquivalent: "")
         intervalItem.isEnabled = true
         let submenu = NSMenu()
@@ -333,11 +315,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSViewToolTipOwner {
         }
         intervalItem.submenu = submenu
         menu.addItem(intervalItem)
-        menu.addItem(.separator())
-
-        let quit = NSMenuItem(title: "Quit LLM Usage Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quit.target = NSApp
-        menu.addItem(quit)
     }
 
     /// True when a visible provider already put an error line in the menu, so "Loading…" would

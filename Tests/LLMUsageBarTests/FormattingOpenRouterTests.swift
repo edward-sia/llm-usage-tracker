@@ -2,6 +2,10 @@ import XCTest
 @testable import LLMUsageBarCore
 
 final class FormattingOpenRouterTests: XCTestCase {
+    func testCreditsPageURL() {
+        XCTAssertEqual(Formatting.openRouterCreditsPageURL.absoluteString, "https://openrouter.ai/settings/credits")
+    }
+
     private let now = Date(timeIntervalSince1970: 2_000)
 
     private func credits(_ remaining: Double, of total: Double = 500) -> OpenRouterCreditsSnapshot {

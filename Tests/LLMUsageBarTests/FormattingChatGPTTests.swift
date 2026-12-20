@@ -181,6 +181,6 @@ final class FormattingChatGPTTests: XCTestCase {
     }
 
     func testUsagePageURL() {
-        XCTAssertEqual(Formatting.chatGPTUsagePageURL.absoluteString, "https://chatgpt.com/codex/settings/usage")
+        XCTAssertEqual(Formatting.chatGPTUsagePageURL.absoluteString, "https://chatgpt.com/settings/usage")
     }
 }

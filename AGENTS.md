@@ -13,6 +13,13 @@ credential is there to read: Claude usage (`5h 25% · W 26% · F 17%` behind the
 Claude logo), ChatGPT usage (`5h 42% · W 8%` behind OpenAI's logo), and
 remaining OpenRouter credits (`$12.34` behind OpenRouter's logo).
 
+The main menu's **Compactness** slider runs from **Normal** on the left
+(the default single line) through **Compact** in the middle (stacked labels)
+to **Extra Compact** on the right (whole percentages with thin meters).
+The app also saves intermediate positions. Preserve the user's setting when
+updating or verifying an installation. The tests exercise the slider and title
+offscreen using synthetic readings and isolated preferences.
+
 No provider is required. A user with only one of the three gets a working app
 showing that one, so do not treat a missing login as a failed install.
 
@@ -108,8 +115,8 @@ codesign -dv /Applications/LLMUsageBar.app 2>&1 | grep -i "signature="   # Signa
 
 Then tell the user: **look at the top-right of your menu bar — you should see
 your usage numbers**, one group per provider they have a login for. With all
-three that reads `5h 25% · W 26% · F 17%` behind the Claude logo, `5h 42% · W 8%`
-behind OpenAI's, and `$12.34` behind OpenRouter's. Expect only the groups that
+three, compare the labels and balance with the
+[slider examples](docs/images/menu-bar-layouts.png). Expect only the groups that
 match what Step 0 found — a provider without a credential shows nothing at all,
 which is correct and not a failed install. It has no Dock icon by design.
 

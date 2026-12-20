@@ -14,6 +14,22 @@ the balance (see the screenshot below). A provider you have no login for simply
 does not appear; none of the three is required, and any one of them on its own
 is a perfectly normal setup.
 
+Click the menu bar item and drag **Compactness** to the right to make the
+title narrower. Drag left to give it more space. The title updates while you
+drag. The slider gently snaps near three positions.
+
+- **Normal** at the left is the default single line shown above.
+- **Compact** in the middle places each label above its percentage.
+- **Extra Compact** at the right shows the label, whole percentage and a thin meter. For
+  example, `42` means 42% used. The track stays visible at zero and fills
+  completely at 100%.
+
+You can stop between marks. The number beside Compactness shows the slider
+position, and the app remembers it on this Mac. With the slider focused, use
+the left and right arrow keys or hold Option for smaller steps. Every position
+keeps all enabled readings, the full credit balance and refresh warnings visible.
+Hover or click for percentages with units and reset details.
+
 - **5h** — the rolling 5-hour session limit
 - **W** — the weekly limit across all models
 - **F** (or another letter) — a weekly limit scoped to one model, e.g. Fable
@@ -29,22 +45,24 @@ exact reset times, a refresh button, links to each usage page, and settings.
 Any provider can be hidden from the click menu; a hidden provider drops out
 of the menu bar and is not polled at all until you show it again.
 
-The numbers match what each provider shows you itself — the claude.ai usage page
-and the Claude Code status line, `codex`'s own status display, the OpenRouter
-credits page — without keeping three browser tabs open or clicking anything.
+The menu links open [Claude usage](https://claude.ai/settings/usage),
+[ChatGPT usage](https://chatgpt.com/settings/usage) and
+[OpenRouter credits](https://openrouter.ai/settings/credits) in your browser.
 
 ## Screenshots
 
-The menu bar item — one segment per limit, colored by how close you are:
+The preview shows the native slider at 75% in a sample menu and the app’s
+rendered titles at five positions. Each group uses the same synthetic readings
+throughout. Widths exclude macOS padding.
 
-![LLM Usage Bar in the menu bar](docs/images/menubar.png)
+![Compactness slider and titles at Normal, 25%, Compact, 75% and Extra Compact](docs/images/menu-bar-layouts.png)
 
-Click it for bars, exact reset times, and settings:
+Click for bars, exact reset times, and settings. This earlier screenshot
+predates the **Compactness** slider.
 
 ![The dropdown menu](docs/images/menu.png)
 
-*(Screenshots of the running app. "Launch at login" reads unchecked because the shots come
-from a helper binary rather than the installed `.app`.)*
+*The menu screenshot comes from a helper binary, so Launch at login is unchecked.*
 
 ## Requirements
 
@@ -58,8 +76,8 @@ tool already made:
 
 | Provider | What it reads | How to get it |
 |---|---|---|
-| Claude | The OAuth token [Claude Code](https://claude.com/claude-code) keeps in the Keychain | Run `claude` and log in |
-| ChatGPT | The token [Codex](https://developers.openai.com/codex/) writes to `~/.codex/auth.json` | Run `codex` → Sign in with ChatGPT, or sign in to the ChatGPT desktop app |
+| Claude | The OAuth token [Claude Code](https://claude.com/product/claude-code) keeps in the Keychain | Run `claude` and log in |
+| ChatGPT | The token [Codex](https://learn.chatgpt.com/docs/cli) writes to `~/.codex/auth.json` | Run `codex` → Sign in with ChatGPT, or sign in to the ChatGPT desktop app |
 | OpenRouter | `OPENROUTER_API_KEY` from your shell config | `export OPENROUTER_API_KEY=…` in `~/.zshrc` |
 
 With none of the three set up, the menu bar shows `⚠︎ not signed in` and the
@@ -200,14 +218,16 @@ broken. `⚠︎ not signed in` appears only when *no* provider has a credential.
 ## Development
 
 ```bash
-swift test          # unit tests for everything except the AppKit glue
+swift test          # core tests and offscreen AppKit checks
 swift build         # debug build
 make run            # build the .app and launch it
 ```
 
-Structure: `Sources/LLMUsageBarCore` (models, credential reading, API client,
-formatting, poller — all unit-tested, no AppKit) and `Sources/LLMUsageBar`
-(the menu bar UI). Design notes live in `docs/superpowers/specs/`.
+`Sources/LLMUsageBarCore` contains the models, credentials, API clients,
+formatting and polling. The AppKit UI lives in `Sources/LLMUsageBar`.
+`StatusItemController` coordinates provider updates and the menu,
+`StatusTitle` draws the readings, and `CompactnessControl` handles slider
+input. Design notes live in `docs/superpowers/specs/`.
 
 ## Roadmap
 

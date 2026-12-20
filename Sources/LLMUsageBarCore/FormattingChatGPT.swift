@@ -4,7 +4,7 @@ import Foundation
 /// about the pieces every provider shares — the same split `FormattingClaude.swift` and
 /// `FormattingOpenRouter.swift` follow.
 extension Formatting {
-    public static let chatGPTUsagePageURL = URL(string: "https://chatgpt.com/codex/settings/usage")!
+    public static let chatGPTUsagePageURL = URL(string: "https://chatgpt.com/settings/usage")!
 
     private static let day: TimeInterval = 86_400
     private static let week: TimeInterval = 604_800
@@ -70,8 +70,7 @@ extension Formatting {
 
     private static func chatGPTSegments(for snapshot: ChatGPTUsageSnapshot) -> [TitleSegment] {
         snapshot.windows.map { window in
-            TitleSegment(text: "\(chatGPTShortLabel(forWindowSeconds: window.windowSeconds)) \(window.usedPercent)%",
-                         severity: severity(forPercent: window.usedPercent))
+            TitleSegment(label: chatGPTShortLabel(forWindowSeconds: window.windowSeconds), percent: window.usedPercent)
         }
     }
 
